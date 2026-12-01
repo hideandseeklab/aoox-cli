@@ -77,6 +77,9 @@
     ],
     "topicSeparator": " ",
     "topics": {
+      "config": {
+        "description": "CLI settings: list, get and set (for example the public DNS check of the registry commands)"
+      },
       "env": {
         "description": "Variable sets: list, pull, push, set, unset, diff, history and promote set environments; link them to the application (run a command with them: `aoox run`)"
       },

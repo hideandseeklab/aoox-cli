@@ -4,7 +4,7 @@ import {Command, Flags} from '@oclif/core'
 import type {Registry, RegistryCredentials} from './types.js'
 
 import {api} from './api.js'
-import {MissingCredentialsError} from './config.js'
+import {MissingCredentialsError, readSettings} from './config.js'
 import {dockerEngineStatus, dockerInherit, dockerLogin, dockerUnavailableLines} from './docker.js'
 import {connectionFlags, loadCredentials} from './flags.js'
 import {confirmDerived, isInteractive} from './image-confirm.js'
@@ -13,6 +13,7 @@ import {bumpHint, describeOrigin, directoryEnv, ImageSourceError, resolveImageSo
 import {warnIfOutdated} from './outdated.js'
 import {manifestExistsAnywhere, registryBaseUrls, RegistryCheckError} from './registry-check.js'
 import {chooseRegistry, localhostRegistryHint} from './registry-select.js'
+import {checkPublicDns} from './stale-dns.js'
 import {errorLine, hintLine, stepLine, successLine, warnLine} from './style.js'
 
 /** Longest image reference the API accepts for `imageRef`. */
@@ -121,14 +122,21 @@ export abstract class RegistryImageCommand extends Command {
 
     let exists: boolean
     try {
-      exists = await manifestExistsAnywhere(image.baseUrls, {
-        password: image.credentials.password,
-        repo: image.repo,
-        tag: image.tag,
-        username: image.credentials.username,
-      })
+      const {publicDnsCheck} = await readSettings(this.config.configDir)
+      exists = await manifestExistsAnywhere(
+        image.baseUrls,
+        {
+          password: image.credentials.password,
+          repo: image.repo,
+          tag: image.tag,
+          username: image.credentials.username,
+        },
+        undefined,
+        publicDnsCheck ? (host) => checkPublicDns(host) : undefined,
+      )
     } catch (error) {
       if (error instanceof RegistryCheckError) {
+        if (error.traefikDefault) this.fail(error.message)
         this.fail(`Could not check ${image.shortRef} in ${image.host}: ${error.message}.`, 'Add --force to skip this check.')
       }
 

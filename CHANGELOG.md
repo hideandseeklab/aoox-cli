@@ -8,6 +8,14 @@ Versions below 1.0.0 may include breaking changes in a minor release.
 
 ## [Unreleased]
 
+### Added
+
+- `aoox config list|get|set`: a minimal settings command stored in the CLI config file next to the login (login keeps the settings, setting a value keeps the token). The only setting is `public-dns-check` (`on`/`off`, default `on`).
+
+### Fixed
+
+- `aoox registry build` and `aoox registry push` no longer blame the system certificate store when the registry domain is served by the proxy's built-in Traefik certificate (no Let's Encrypt certificate issued yet). On a self-signed or untrusted certificate error the existence check now reads the certificate the server presents (short timeout, never fails the command) and, when it is Traefik's default one (`*.traefik.default`), says so and lists what to check (proxy ACME email, DNS only instead of Cloudflare-proxied, port 80) and that `--force` only skips the check while `docker push` fails the same way. Other certificate errors keep the old message. On that error only, the message also detects a stale local DNS cache (the common cause after switching Cloudflare between DNS only and Proxied): it compares the OS resolver with the public resolver 1.1.1.1 and, when they share no address, shows both answers and the flush command for the platform; it always names the 1.1.1.1 query and how to turn it off (`aoox config set public-dns-check off`). With the check off there is no 1.1.1.1 query and only a short flush hint.
+
 ## [0.1.2] - 2026-11-24
 
 Makes `aoox reinstall` leave the panel's PostgreSQL alone unless its definition changed, and pull first so a failed pull changes nothing on disk.

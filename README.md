@@ -91,6 +91,12 @@ npm run build
 npm link            # or: npm install -g .
 ```
 
+## Settings and the public DNS check
+
+`aoox config list`, `aoox config get <key>` and `aoox config set <key> <value>` show and change CLI settings (stored in the CLI config file next to your login; tokens are never printed). The only setting is `public-dns-check` (`on` or `off`, default `on`).
+
+When `aoox registry build` / `push` finds that the registry domain still answers with the proxy's default Traefik certificate, the CLI compares what your computer resolves for that host with what the public resolver 1.1.1.1 (Cloudflare) answers. Different answers usually mean a stale local DNS cache (for example after switching Cloudflare between DNS only and Proxied), and the message says how to flush it. The lookup happens only on that error, and the host name is the only thing sent. Turn it off with `aoox config set public-dns-check off`.
+
 ## Image name and version from the project
 
 `aoox registry build` and `aoox registry push` do not need `name:version` typed in full. With no argument (or a name without a version) the CLI fills the gaps, in this order, from the build context (`push`: the current directory); the first source that has the value wins and is named in the output:

@@ -1,6 +1,8 @@
+import type {DnsComparison} from './stale-dns.js'
 import type {Registry} from './types.js'
 
 import {registryHost} from './image-ref.js'
+import {type CertPeek, servedByTraefikDefault, traefikDefaultMessage} from './traefik-default-cert.js'
 
 export type FetchLike = typeof fetch
 
@@ -12,8 +14,12 @@ const MANIFEST_ACCEPT = [
 ].join(', ')
 
 export class RegistryCheckError extends Error {
-  constructor(message: string) {
+  /** The registry domain is served by Traefik's built-in certificate; `message` is then a complete text. */
+  readonly traefikDefault: boolean
+
+  constructor(message: string, options: {traefikDefault?: boolean} = {}) {
     super(message)
+    this.traefikDefault = options.traefikDefault ?? false
     this.name = 'RegistryCheckError'
   }
 }
@@ -106,9 +112,14 @@ export async function manifestExists(options: ManifestCheck): Promise<boolean> {
 export async function manifestExistsAnywhere(
   baseUrls: string[],
   options: Omit<ManifestCheck, 'baseUrl'>,
+  peek?: CertPeek,
+  /** Present only when the public DNS check is enabled; called only on the Traefik default certificate path. */
+  dnsCheck?: (host: string) => Promise<DnsComparison | null>,
 ): Promise<boolean> {
   let lastError: unknown
+  let lastUrl = baseUrls[0]
   for (const baseUrl of baseUrls) {
+    lastUrl = baseUrl
     try {
       // eslint-disable-next-line no-await-in-loop
       return await manifestExists({...options, baseUrl})
@@ -118,7 +129,19 @@ export async function manifestExistsAnywhere(
     }
   }
 
-  const err = lastError as (Error & {cause?: Error}) | undefined
+  const err = lastError as (Error & {cause?: Error & {code?: string}; code?: string}) | undefined
+  if (await servedByTraefikDefault(lastUrl, err?.cause?.code ?? err?.code ?? '', peek)) {
+    const host = registryHost(lastUrl)
+    let dns: DnsComparison | null = null
+    try {
+      dns = dnsCheck ? await dnsCheck(new URL(lastUrl).hostname.replaceAll(/^\[|\]$/g, '')) : null
+    } catch {
+      dns = null
+    }
+
+    throw new RegistryCheckError(traefikDefaultMessage(host, {dns}), {traefikDefault: true})
+  }
+
   const reason = err?.cause?.message ?? err?.message ?? 'unknown error'
   throw new RegistryCheckError(`could not reach the registry at ${baseUrls[0]} (${reason})`)
 }

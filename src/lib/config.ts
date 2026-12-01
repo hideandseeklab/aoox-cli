@@ -52,10 +52,72 @@ export async function readConfig(configDir: string): Promise<CliConfig | null> {
 export async function writeConfig(configDir: string, config: CliConfig): Promise<string> {
   const path = configPath(configDir)
   await mkdir(dirname(path), {recursive: true})
-  await writeFile(path, `${JSON.stringify(config, null, 2)}\n`, {mode: 0o600})
+  // Login rewrites the credentials but keeps the user's settings.
+  const raw = await readRawConfig(configDir)
+  const settings = isRecord(raw.settings) ? {settings: raw.settings} : {}
+  await writeFile(path, `${JSON.stringify({...config, ...settings}, null, 2)}\n`, {mode: 0o600})
   // The mode above only applies when the file is created, so an existing
   // file keeps its old permissions — tighten it explicitly. Windows ACLs
   // do not map onto POSIX modes, so a failure here is not worth reporting.
+  try {
+    await chmod(path, 0o600)
+  } catch {
+    /* ignore */
+  }
+
+  return path
+}
+
+/** Names of the `aoox config` settings and the values each accepts. */
+export const SETTING_KEYS = ['public-dns-check'] as const
+export type SettingKey = (typeof SETTING_KEYS)[number]
+
+export interface CliSettings {
+  /** Compare the local DNS answer with public DNS (1.1.1.1) when the registry certificate is Traefik's default. */
+  publicDnsCheck: boolean
+}
+
+export const DEFAULT_SETTINGS: CliSettings = {publicDnsCheck: true}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The whole file as stored (credentials and settings alike); `{}` when missing or unreadable. */
+async function readRawConfig(configDir: string): Promise<Record<string, unknown>> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(configPath(configDir), 'utf8'))
+    return isRecord(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Never throws: a missing, corrupt or odd file just means the defaults. */
+export async function readSettings(configDir: string): Promise<CliSettings> {
+  const raw = await readRawConfig(configDir)
+  const stored = isRecord(raw.settings) ? raw.settings : {}
+  return {publicDnsCheck: typeof stored.publicDnsCheck === 'boolean' ? stored.publicDnsCheck : DEFAULT_SETTINGS.publicDnsCheck}
+}
+
+export function parseSettingValue(key: string, value: string): {error: string} | {publicDnsCheck: boolean} {
+  if (key !== 'public-dns-check') {
+    return {error: `Unknown setting "${key}". Available: ${SETTING_KEYS.join(', ')}.`}
+  }
+
+  const v = value.trim().toLowerCase()
+  if (v === 'on') return {publicDnsCheck: true}
+  if (v === 'off') return {publicDnsCheck: false}
+  return {error: `Invalid value "${value}" for ${key}. Use on or off.`}
+}
+
+/** Merges one setting into the file; credentials and other keys stay as they are. */
+export async function writeSettings(configDir: string, settings: Partial<CliSettings>): Promise<string> {
+  const path = configPath(configDir)
+  const raw = await readRawConfig(configDir)
+  const current = isRecord(raw.settings) ? raw.settings : {}
+  await mkdir(dirname(path), {recursive: true})
+  await writeFile(path, `${JSON.stringify({...raw, settings: {...current, ...settings}}, null, 2)}
+`, {mode: 0o600})
   try {
     await chmod(path, 0o600)
   } catch {
