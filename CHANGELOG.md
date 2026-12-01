@@ -8,6 +8,10 @@ Versions below 1.0.0 may include breaking changes in a minor release.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-01
+
+Explains the Traefik default certificate error on `aoox registry build` and `aoox registry push`, detects a stale local DNS cache, and adds `aoox config` for CLI settings.
+
 ### Added
 
 - `aoox config list|get|set`: a minimal settings command stored in the CLI config file next to the login (login keeps the settings, setting a value keeps the token). The only setting is `public-dns-check` (`on`/`off`, default `on`).
@@ -339,7 +343,8 @@ First stable release. No functional changes since 0.1.0-rc.1; documentation only
 - `aoox install` — bootstrap aoox (postgres + api + web) on a fresh VPS via Docker Compose.
 - `aoox whoami` — show the account and panel currently in use.
 
-[Unreleased]: https://github.com/hideandseeklab/aoox-cli/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/hideandseeklab/aoox-cli/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/hideandseeklab/aoox-cli/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/hideandseeklab/aoox-cli/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/hideandseeklab/aoox-cli/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hideandseeklab/aoox-cli/compare/v0.1.0-rc.1...v0.1.0
